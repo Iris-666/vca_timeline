@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Van Cleef & Arpels × Digital Story</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Noto+Serif+SC:wght@300;400&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root { --blush:#f2c4b8; --blush-dark:#e8a090; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background:#c9d9c2;
+    font-family:'DM Sans',sans-serif;
+    width:100vw; height:100vh;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* subtle radial bg texture */
+  body::before {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(255,255,255,0.15) 0%, transparent 55%),
+      radial-gradient(ellipse at 80% 30%, rgba(180,200,170,0.25) 0%, transparent 50%);
+  }
+
+  /* ── HEADER ── */
+  .header {
+    position:fixed; top:0; left:0; right:0; z-index:20;
+    padding:24px 48px;
+    display:flex; justify-content:space-between; align-items:center;
+    display: none;
+  }
+  .brand-title {
+    font-family:'Cormorant Garamond',serif; font-size:12px; font-weight:300;
+    letter-spacing:0.28em; color:#3a4a38; text-transform:uppercase;
+  }
+  .hint {
+    font-size:11px; font-weight:300; letter-spacing:0.15em;
+    color:#5a6a58; text-transform:uppercase;
+    display:flex; align-items:center; gap:8px;
+    animation:pulse 2.5s ease-in-out infinite;
+  }
+  .hint-key {
+    border:1px solid rgba(80,100,78,0.45); border-radius:4px;
+    padding:2px 8px; font-size:10px;
+  }
+  @keyframes pulse { 0%,100%{opacity:0.45} 50%{opacity:0.9} }
+
+  .counter {
+    position:fixed; top:24px; left:50%; transform:translateX(-50%);
+    font-family:'Cormorant Garamond',serif; font-size:13px;
+    color:rgba(60,80,60,0.55); letter-spacing:0.2em; z-index:20;
+    display: none;
+  }
+
+  /* ── MAIN STAGE (centered column) ── */
+  .stage {
+    position:relative; z-index:1;
+    display:flex; flex-direction:column; align-items:center; gap:28px;
+  }
+
+  /* ── CARDS ROW ── */
+  /* Wrapper clips nothing, just holds the relative strip */
+  .cards-row {
+    position:relative;
+    /* width & height set by JS */
+  }
+
+  /* Each card is absolute within cards-row */
+  .phone-card {
+    position:absolute; top:0;
+    cursor:pointer;
+    /* no CSS transition on transform — JS drives the zoom */
+  }
+  /* hover lift via the inner frame */
+  .phone-card:hover .phone-frame {
+    transform:translateY(-8px) scale(1.06);
+    box-shadow:0 16px 36px rgba(0,0,0,0.28) !important;
+  }
+  .phone-card.active .phone-frame {
+    box-shadow:0 0 0 2px rgba(242,196,184,0.95), 0 12px 32px rgba(0,0,0,0.25) !important;
+  }
+
+  .phone-frame {
+    border-radius:11px; overflow:hidden; position:relative;
+    box-shadow:0 6px 18px rgba(0,0,0,0.22), inset 0 0 0 1px rgba(255,255,255,0.18);
+    transition:transform 0.28s cubic-bezier(0.34,1.4,0.64,1), box-shadow 0.28s ease;
+    /* width/height injected by JS */
+  }
+  .phone-frame img { width:100%; height:100%; object-fit:cover; display:block; }
+  /* notch */
+  .phone-frame::before {
+    content:''; position:absolute; top:5px; left:50%; transform:translateX(-50%);
+    width:18px; height:3px; background:rgba(0,0,0,0.4); border-radius:2px; z-index:3;
+  }
+  /* vignette */
+  .phone-frame::after {
+    content:''; position:absolute; inset:0; border-radius:11px; z-index:2; pointer-events:none;
+    background:linear-gradient(to bottom,rgba(0,0,0,0.06) 0%,transparent 18%,transparent 72%,rgba(0,0,0,0.2) 100%);
+  }
+
+  .ph-wrap {
+    width:100%; height:100%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:5px; padding:8px;
+  }
+  .ph-icon { font-size:12px; opacity:0.4; }
+  .ph-text {
+    font-family:'Noto Serif SC',serif; font-size:6px;
+    color:rgba(255,255,255,0.65); text-align:center; line-height:1.5;
+  }
+
+  /* ── TIMELINE LINE ── */
+  .timeline-line {
+    position:relative; width:100%;
+  }
+  .tl-track {
+    height:1px;
+    background:linear-gradient(to right,transparent,rgba(180,155,140,0.5) 5%,rgba(180,155,140,0.5) 95%,transparent);
+  }
+  .tl-fill {
+    position:absolute; top:0; left:0; height:1px;
+    background:linear-gradient(to right,var(--blush-dark),var(--blush));
+    transition:width 0.5s cubic-bezier(0.4,0,0.2,1); width:0;
+  }
+  .tl-dots {
+    position:absolute; top:-4px; left:0; right:0;
+    display:flex; justify-content:space-between;
+  }
+  .tl-dot {
+    width:9px; height:9px; border-radius:50%;
+    background:#8aa882; border:2px solid #c9d9c2;
+    transition:background 0.3s;
+  }
+  .tl-dot.lit { background:var(--blush-dark); }
+
+  /* ── YEAR LABELS ── */
+  /* .year-labels {
+    width:100%; display:flex; justify-content:space-between;
+  } */
+   .year-labels {
+  width:100%; 
+  position: relative;  /* 改这里 */
+  height: 60px;
+}
+  .yr {
+    font-family:'Cormorant Garamond',serif; font-size:38px; font-weight:300;
+    color:#3d5040; letter-spacing:-0.02em; opacity:0.65;
+    transition:opacity 0.3s, color 0.3s; text-align:center; flex:1;
+  }
+  .yr.on { opacity:1; color:#2a3828; }
+
+  /* ══════════════════════════════════
+     OVERLAY
+  ══════════════════════════════════ */
+  #overlay {
+    position:fixed; inset:0; z-index:100;
+    pointer-events:none;
+  }
+  #overlay.show { pointer-events:all; }
+
+  /* Blurred background layer */
+  #overlayBg {
+    position:absolute; inset:-80px; /* extend past edges so blur doesn't show seam */
+    background-size:cover; background-position:center;
+    filter:blur(45px) brightness(0.48) saturate(1.3);
+    opacity:0; transition:opacity 0.5s ease;
+  }
+  #overlayTint {
+    position:absolute; inset:0;
+    background:rgba(25,38,28,0.52);
+    opacity:0; transition:opacity 0.5s ease;
+  }
+  #overlay.show #overlayBg,
+  #overlay.show #overlayTint { opacity:1; }
+
+  /* ESC hint */
+  #overlayHint {
+    position:absolute; top:28px; right:44px; z-index:2;
+    display: none;
+    font-size:10.5px; letter-spacing:0.16em; text-transform:uppercase;
+    color:rgba(255,255,255,0.38);
+    opacity:0; transition:opacity 0.4s ease 0.3s;
+  }
+  #overlay.show #overlayHint { opacity:1; }
+
+  /* Text panel — right side */
+  #overlayText {
+    position:fixed; right:35%; top:50%;
+    transform:translateY(-50%) translateX(24px);
+    width:400px; z-index:200; pointer-events:none;
+    opacity:0; transition:opacity 0.4s ease 0.25s, transform 0.4s ease 0.25s;
+  }
+  #overlay.show #overlayText {
+    opacity:1; transform:translateY(-50%) translateX(0); pointer-events:all;
+  }
+  .ot-year {
+    display:inline-block; background:var(--blush); color:#3a2828;
+    font-family:'Cormorant Garamond',serif; font-size:30px; font-weight:300;
+    padding:5px 18px; border-radius:7px; margin-bottom:16px; letter-spacing:0.04em;
+  }
+  .ot-title {
+    font-family:'Cormorant Garamond',serif; font-size:40px; font-weight:300;
+    font-style:italic; color:rgba(255,255,255,0.94); margin-bottom:12px; line-height:1.35;
+  }
+  .ot-desc {
+    font-size:20px; font-weight:300; color:rgba(255,255,255,0.74); line-height:1.84;
+  }
+  .ot-tag {
+    display:inline-block; margin-top:16px;
+    border:1px solid rgba(255,255,255,0.26); border-radius:4px;
+    padding:3px 10px; font-size:12px; letter-spacing:0.18em;
+    color:rgba(255,255,255,0.48); text-transform:uppercase;
+  }
+  .ot-count {
+    display:block; margin-top:18px;
+    font-family:'Cormorant Garamond',serif; font-size:12px;
+    color:rgba(255,255,255,0.35); letter-spacing:0.14em;
+  }
+
+  /* ══════════════════════════════════
+     FLYING PHONE
+     Fixed element, position/size set by JS, animated with WAAPI
+  ══════════════════════════════════ */
+  #flyPhone {
+    position:fixed; z-index:300;
+    overflow:hidden; background:#111;
+    pointer-events:none; display:none;
+  }
+  /* notch */
+  #flyPhone::before {
+    content:''; position:absolute; top:7px; left:50%; transform:translateX(-50%);
+    width:26px; height:4px; background:rgba(0,0,0,0.4); border-radius:2px; z-index:3;
+  }
+  #flyPhone img { width:100%; height:100%; object-fit:cover; display:block; }
+  .fp-ph {
+    width:100%; height:100%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px; padding:14px;
+  }
+  .fp-ph .ph-icon { font-size:18px; opacity:0.45; }
+  .fp-ph .ph-text {
+    font-family:'Noto Serif SC',serif; font-size:10px;
+    color:rgba(255,255,255,0.7); text-align:center; line-height:1.6;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="brand-title">Van Cleef & Arpels × Digital Strategy</div>
+  <div class="hint"><span class="hint-key">SPACE</span> Advance &nbsp;·&nbsp; <span class="hint-key">ESC</span> Close</div>
+</div>
+<div class="counter" id="counter"></div>
+
+<!-- CENTERED STAGE -->
+<div class="stage" id="stage">
+  <div class="cards-row" id="cardsRow"></div>
+  <div class="timeline-line" id="timelineLine">
+    <div class="tl-track"></div>
+    <div class="tl-fill" id="tlFill"></div>
+    <div class="tl-dots" id="tlDots"></div>
+  </div>
+  <div class="year-labels" id="yearLabels"></div>
+</div>
+
+<!-- OVERLAY -->
+<div id="overlay">
+  <div id="overlayBg"></div>
+  <div id="overlayTint"></div>
+  <div id="overlayHint">ESC to close · SPACE to continue · ← → navigate</div>
+  <div id="overlayText">
+    <div class="ot-year"  id="otYear"></div>
+    <div class="ot-title" id="otTitle"></div>
+    <div class="ot-desc"  id="otDesc"></div>
+    <div class="ot-tag"   id="otTag"></div>
+    <span class="ot-count" id="otCount"></span>
+  </div>
+</div>
+
+<!-- FLYING PHONE -->
+<div id="flyPhone">
+  <img id="fpImg" src="" alt="" style="display:none">
+  <div class="fp-ph" id="fpPh">
+    <div class="ph-icon">✦</div>
+    <div class="ph-text" id="fpTxt"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  CAMPAIGN DATA  ← 修改这里的内容
+//  image: 图片路径，如 "imgs/2020.jpg"，留空显示色块
+// ═══════════════════════════════════════════════
+const DATA = [
+  { year:"2020.5.29", title:"First: Set up",        sub:"",          desc:"Opened a new chapter of storytelling on Rednote, introducing the Maison’s poetic universe to a new generation of digital audiences.", tag:"Platform Strategy · RED Launch",         image:"setup.PNG", color:"#1a3a4a" },
+  { year:"2021.4.2", title:"First: Dynamic photo frame", sub:"",     desc:"Introduced an interactive storytelling format, inviting users to engage with the Maison’s spring narrative through playful digital interaction.", tag:"Artist Collab · AR Filter",               image:"21-4-2.PNG", color:"#3a2a4a" },
+  { year:"2022.1.21", title:"First: Comment zone interaction with gifts", sub:"",       desc:"Encouraged community participation through comment-based interactions, turning Spring Festival celebrations into a co-created experience with users.", tag:"Community Engagement · Festive Campaign",    image:"22-1-21.PNG", color:"#5a2a1a" },
+  { year:"2022.1.21", title:"First: Douyin account set up", sub:"",       desc:"To connect, share, and bring the Maison’s poetic universe closer to the Douyin community.", tag:"Platform Expansion · Video Storytelling",    image:"22-1-21-2.PNG", color:"#5a2a1a" },
+  { year:"2022.3.2", title:"First: Building Douyin video album", sub:"",       desc:"Structured the Maison’s Douyin content into themed video albums, making storytelling clearer and enabling audiences to explore the Maison’s universe more easily.",    image:"22-3-2.PNG", color:"#1a4a3a" },
+  { year:"2022.7.29", title:"First: Red packet cover",          sub:"",            desc:"Localized a culturally resonant digital format, connecting the Maison with festive social rituals in China.", tag:"Cultural Integration · Festive Feature",  image:"22-7-29.PNG", color:"#1a4a3a" },
+  { year:"2022.12.15", title:"First: Red sticker",   sub:"",    desc:"Introduced branded social stickers, achieving usage above 71%  platform benchmark and increasing playful interaction with the Maison.", tag:"Branded Feature · Social Interaction",       image:"22-12-15.PNG", color:"#1a2a4a" },
+  { year:"2023.3.20", title:"First: Lucky draw",      sub:"",          desc:"Experimented with gamified engagement, creating a new interaction touchpoint to reward and activate the community.", tag:"Gamification · Community Activation",    image:"23-3-20.PNG", color:"#3a1a3a" },
+  { year:"2023.3.30", title:"First: Stone knowledge-Content column",        sub:"",            desc:"Launched educational gemstone content, enriching the Maison’s storytelling with deeper knowledge of stones and craftsmanship.", tag:"Content Strategy · Education",                  image:"23-3-30.PNG", color:"#2a1a4a" },
+  { year:"2023.7.20", title:"First: Conversation recruitment for Rednote",          sub:"",       desc:"Launched a Rednote-exclusive talk session, initiating the first step toward building a dedicated Maison community on the platform.", tag:"Community Building · Offline Engagement",    image:"23-7-20.PNG", color:"#1a3a2a" },
+  { year:"2023.8.5", title:"First: Live-stream",          sub:"",      desc:"Introduced livestreaming on Rednote, bringing audiences a real-time virtual visit of the Maison’s exhibition.", tag:"Digital Event · Live Experience",  image:"23-8-5.PNG", color:"#3a2a1a" },
+  { year:"2023.8.19", title:"First: Zodiac of the month-Content column",          sub:"",        desc:"Established a monthly Zodiac content column, creating an ongoing connection with audiences through recurring storytelling.", tag:"Content Series · Audience Retention",             image:"23-8-19.PNG", color:"#1a3a4a" },
+  { year:"2024.3.12", title:"First: #MyVCAStory UGC topic",     sub:"",          desc:"Established the #MyVCAStory hashtag, inviting audiences to share their personal connections with the Maison and enriching the community storytelling.", tag:"UGC · Community Building",               image:"24-3-12.PNG", color:"#2a3a2a" },
+  { year:"2024.4.4", title:"First: Douyin brand page",     sub:"",          desc:"Launched the Maison’s Douyin brand page, creating a dedicated gateway for audiences to explore collections, stories and inspirations within the Van Cleef & Arpels universe.", tag:"Brand Hub · Platform Ecosystem",               image:"24-4-4.PNG", color:"#2a3a2a" },
+  { year:"2024.6.27", title:"First: Classic HJ-Content column",    sub:"",        desc:"Launched a Classic High Jewelry content column, bringing the Maison’s High Jewelry creations and heritage storytelling to Rednote audiences.", tag:"High Jewelry · Heritage Storytelling",        image:"24-6-27.PNG", color:"#3a4a1a" },
+  { year:"2024.10", title:"First: Image carousel format video",    sub:"",        desc:"Introduced the image-carousel video format, enriching content storytelling with greater visual rhythm and narrative variety.", tag:"Content Format · Visual Storytelling",        image:"24-10.gif", color:"#3a4a1a" },
+  { year:"2025.3.20", title:"First: O2O event topic",       sub:"",     desc:"Launched an O2O event topic on Rednote, leveraging the platform’s content ecosystem to encourage users to participate online and drive traffic to offline events.", tag:"O2O Strategy · Event Amplification",              image:"25-3-20.PNG", color:"#1a2a3a" },
+  { year:"2025.7", title:"First: Red Mini-program",     sub:"",            desc:"Launched the Maison’s first Rednote Mini-program, offering an immersive all-in-one experience featuring creations, inspirations and savoir-faire while enabling a seamless journey from online discovery to boutique visits, generating 222,949 total UV.", tag:"Digital Innovation · O2O Experience",                  image:"red1.PNG", color:"#2a1a3a" },
+  { year:"2025.10.14", title:"Savoir-faire-Content column",          sub:"",            desc:"Established a Savoir-faire content column, highlighting the Maison’s exceptional craftsmanship to strengthen the perceived value of its creations.", tag:"Craftsmanship Storytelling · Brand Value",    image:"25-10-14.PNG", color:"#2a4a2a" },
+  { year:"Our journey on Rednote so far", title:"",  sub:"",  desc:"Reached Top 1 in luxury jewelry category searches <br>229,924 followers <br> 1647 posts <br> 29M views <br>312K engagement", tag:"",    image:"final.png", color:"#2a4a2a" }
+];
+
+// const YEARS = [2020,2021,2022,2023,2024,2025];
+const YEARS = [
+  { y: 2020, left: 2 },
+  { y: 2021, left: 10 },
+  { y: 2022, left: 20 },
+  { y: 2023, left: 36 },
+  { y: 2024, left: 66 },
+  { y: 2025, left: 78 },
+];
+
+// ── CARD SIZE ──
+const CW = 150;              // card width px
+const CH = Math.round(CW * 19/9); // card height px  ≈ 144
+const STEP = 65;            // visible px per card (overlap amount)
+
+// ── LANDING: where the big phone appears (left-center) ──
+// Computed fresh each time in case window resized
+function landing() {
+  const w = 300, h = Math.round(w * 19/9);
+  return {
+    w, h,
+    // horizontally: ~22% from left
+    x: Math.round(window.innerWidth * 0.22 - w/2),
+    // vertically: centered
+    y: Math.round(window.innerHeight * 0.5  - h/2)
+  };
+}
+
+// ── STATE ──
+let cur = -1, open = false, anim = null;
+
+// ── HELPERS ──
+function rgb(hex, add) {
+  const n = parseInt(hex.replace('#',''),16);
+  const c = v => Math.min(255, Math.max(0, v+add));
+  return `rgb(${c(n>>16)},${c((n>>8)&255)},${c(n&255)})`;
+}
+
+// ── BUILD ──
+function build() {
+  const row = document.getElementById('cardsRow');
+  const yls = document.getElementById('yearLabels');
+  const dots= document.getElementById('tlDots');
+
+  // Year labels + dots
+  // YEARS.forEach(y => {
+  //   const d = document.createElement('div');
+  //   d.className='tl-dot'; d.dataset.y=y; dots.appendChild(d);
+
+  //   const l = document.createElement('div');
+  //   l.className='yr'; l.textContent=y; l.dataset.y=y; yls.appendChild(l);
+  // });
+
+  YEARS.forEach(({y, left}) => {
+  const l = document.createElement('div');
+  l.className='yr'; 
+  l.textContent=y; 
+  l.dataset.y=y;
+  l.style.position = 'absolute';
+  l.style.left = left + '%';      // ← 用百分比手动控制
+  l.style.transform = 'translateX(-50%)';  // 居中对齐
+  yls.appendChild(l);
+  // ... dots 部分也要同样改
+});
+  // Cards row container size
+  const total = DATA.length;
+  const rowW  = CW + (total-1)*STEP;
+  row.style.width  = rowW+'px';
+  row.style.height = CH+'px';
+
+  // Timeline line width = same as row
+  document.getElementById('timelineLine').style.width = rowW+'px';
+
+  DATA.forEach((c,i) => {
+    const card = document.createElement('div');
+    card.className='phone-card';
+    card.dataset.i = i;
+    card.style.left   = (i*STEP)+'px';
+    card.style.width  = CW+'px';
+    card.style.height = CH+'px';
+    card.style.zIndex = i;          // stacking order
+    card.style.opacity = '1';
+
+    const frame = document.createElement('div');
+    frame.className='phone-frame';
+    frame.style.width  = CW+'px';
+    frame.style.height = CH+'px';
+    frame.style.background = c.color;
+
+    if (c.image) {
+      const img = document.createElement('img');
+      img.src=c.image; img.alt=c.title; frame.appendChild(img);
+    } else {
+      const ph = document.createElement('div');
+      ph.className='ph-wrap';
+      ph.style.background=`linear-gradient(155deg,${c.color},${rgb(c.color,30)})`;
+      ph.innerHTML=`<div class="ph-icon">✦</div><div class="ph-text">${c.year}<br>${c.title}</div>`;
+      frame.appendChild(ph);
+    }
+
+    card.appendChild(frame);
+    row.appendChild(card);
+    card.addEventListener('click', ()=>{ cur=i; refresh(); openCard(i); });
+  });
+}
+
+// ── REFRESH timeline state ──
+function refresh() {
+  document.querySelectorAll('.phone-card').forEach((el,i)=>{
+    const on = i===cur;
+    el.classList.toggle('active',on);
+    el.style.opacity = i<=cur ? '1' : '0.4';
+    el.style.zIndex  = on ? 99 : i;
+  });
+  const yr = DATA[cur]?.year;
+  document.querySelectorAll('.tl-dot').forEach(d=> d.classList.toggle('lit', +d.dataset.y<=yr));
+  document.querySelectorAll('.yr').forEach(l=> l.classList.toggle('on', +l.dataset.y===yr));
+  const pct = cur>=0 ? cur/(DATA.length-1)*100 : 0;
+  document.getElementById('tlFill').style.width = pct+'%';
+  document.getElementById('counter').textContent = cur>=0 ? `${cur+1} / ${DATA.length}` : '';
+}
+
+// ── OPEN overlay with zoom-from-card ──
+function openCard(idx) {
+  const c = DATA[idx];
+  if (!c) return;
+  open = true;
+
+  // Read card frame rect BEFORE any style changes
+  const cardEl  = document.querySelectorAll('.phone-card')[idx];
+  const frameEl = cardEl?.querySelector('.phone-frame');
+  // getBoundingClientRect gives viewport coordinates — exactly what we need
+  const src = frameEl ? frameEl.getBoundingClientRect() : null;
+
+  // Populate flying phone
+  const fp    = document.getElementById('flyPhone');
+  const fpImg = document.getElementById('fpImg');
+  const fpPh  = document.getElementById('fpPh');
+  const fpTxt = document.getElementById('fpTxt');
+
+  if (c.image) {
+    fpImg.src=c.image; fpImg.style.display='block'; fpPh.style.display='none';
+  } else {
+    fpImg.style.display='none'; fpPh.style.display='flex';
+    fpPh.style.background=`linear-gradient(155deg,${c.color},${rgb(c.color,38)})`;
+    fpTxt.textContent=c.title;
+  }
+
+  // Set overlay blur background
+  const bg = document.getElementById('overlayBg');
+  if (c.image) {
+    bg.style.background='';
+    bg.style.backgroundImage=`url('${c.image}')`;
+    bg.style.backgroundSize='cover';
+    bg.style.backgroundPosition='center';
+  } else {
+    bg.style.backgroundImage='none';
+    bg.style.background=`linear-gradient(135deg,${c.color} 0%,${rgb(c.color,60)} 100%)`;
+  }
+
+  // Text
+  document.getElementById('otYear').textContent  = c.year;
+  document.getElementById('otTitle').textContent = `${c.title} ${c.sub}`;
+  document.getElementById('otDesc').innerHTML  = c.desc;
+  document.getElementById('otTag').textContent   = c.tag;
+  document.getElementById('otCount').textContent = `${idx+1} of ${DATA.length}`;
+
+  // Show overlay (CSS handles fade)
+  document.getElementById('overlay').classList.add('show');
+
+  // ── Zoom animation ──
+  const L = landing();
+
+  // Kill previous
+  if (anim) { try{anim.cancel()}catch(e){} anim=null; }
+
+  // Place flying phone at landing position with landing size
+  fp.style.display = 'block';
+  fp.style.width   = L.w+'px';
+  fp.style.height  = L.h+'px';
+  fp.style.left    = L.x+'px';
+  fp.style.top     = L.y+'px';
+
+  if (src && src.width > 1) {
+    // The card frame's top-left corner in viewport coords
+    const fromLeft = src.left;
+    const fromTop  = src.top;
+    const fromW    = src.width;
+    const fromH    = src.height;
+
+    // We need the flying phone (at L.x,L.y, size L.w×L.h)
+    // to START at the card's position and size.
+    // Scale factor: card size vs landing size
+    const sx = fromW / L.w;
+    const sy = fromH / L.h;
+    // Translation offset: move from landing position to card position
+    const tx = fromLeft - L.x - 50;
+    const ty = fromTop  - L.y - 100;
+    
+
+    anim = fp.animate([
+      { transform:`translate(${tx}px,${ty}px) scale(${sx},${sy})`,
+        borderRadius:'11px', boxShadow:'0 6px 18px rgba(0,0,0,0.22)' },
+      { transform:'translate(0px,0px) scale(1)',
+        borderRadius:'26px', boxShadow:'0 44px 80px rgba(0,0,0,0.6)' }
+    ], { duration:680, easing:'cubic-bezier(0.34,1.05,0.64,1)', fill:'forwards' });
+  } else {
+    anim = fp.animate([
+      { transform:'scale(0.6)', opacity:'0', borderRadius:'11px' },
+      { transform:'scale(1)',   opacity:'1', borderRadius:'26px' }
+    ], { duration:680, easing:'cubic-bezier(0.34,1.05,0.64,1)', fill:'forwards' });
+  }
+}
+
+// ── CLOSE with zoom-back ──
+function closeOverlay() {
+  if (!open) return;
+  open = false;
+  document.getElementById('overlay').classList.remove('show');
+
+  const fp    = document.getElementById('flyPhone');
+  const L     = landing();
+  const cardEl  = document.querySelectorAll('.phone-card')[cur];
+  const frameEl = cardEl?.querySelector('.phone-frame');
+  const dest  = frameEl ? frameEl.getBoundingClientRect() : null;
+
+  if (anim) { try{anim.cancel()}catch(e){} anim=null; }
+
+  if (dest && dest.width > 1) {
+    const sx = dest.width  / L.w;
+    const sy = dest.height / L.h;
+    const tx = dest.left - L.x - 50;
+    const ty = dest.top  - L.y - 100;
+    anim = fp.animate([
+      { transform:'translate(0,0) scale(1)',
+        borderRadius:'26px', boxShadow:'0 44px 80px rgba(0,0,0,0.6)' },
+      { transform:`translate(${tx}px,${ty}px) scale(${sx},${sy})`,
+        borderRadius:'11px', boxShadow:'0 6px 18px rgba(0,0,0,0.22)' }
+    ], { duration:340, easing:'cubic-bezier(0.4,0,0.6,1)', fill:'forwards' });
+    anim.onfinish = ()=>{ fp.style.display='none'; anim=null; };
+  } else {
+    anim = fp.animate([{opacity:1},{opacity:0,transform:'scale(0.65)'}],
+      {duration:220, fill:'forwards'});
+    anim.onfinish = ()=>{ fp.style.display='none'; anim=null; };
+  }
+}
+
+// ── ADVANCE ──
+function advance() {
+  if (open) {
+    if (cur >= DATA.length-1) { closeOverlay(); return; }
+    closeOverlay();
+    setTimeout(()=>{ cur++; refresh(); openCard(cur); }, 560);
+  } else {
+    if (cur >= DATA.length-1) return;
+    cur++; refresh(); openCard(cur);
+  }
+}
+
+// ── KEYBOARD ──
+document.addEventListener('keydown', e=>{
+  if (e.code==='Space')      { e.preventDefault(); advance(); }
+  if (e.code==='Escape')     closeOverlay();
+  if (e.code==='ArrowRight' && open && cur<DATA.length-1) {
+    closeOverlay(); setTimeout(()=>{ cur++; refresh(); openCard(cur); },360);
+  }
+  if (e.code==='ArrowLeft'  && open && cur>0) {
+    closeOverlay(); setTimeout(()=>{ cur--; refresh(); openCard(cur); },360);
+  }
+});
+
+// Click backdrop to close
+document.getElementById('overlay').addEventListener('click', e=>{
+  if (!e.target.closest('#overlayText')) closeOverlay();
+});
+
+// ── INIT ──
+build();
+</script>
+</body>
+</html>
